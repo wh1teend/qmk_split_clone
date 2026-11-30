@@ -173,9 +173,37 @@ void keyboard_post_init_split_clone(void) {
     transaction_register_rpc(RPC_ID_SPLIT_CLONE, rpc_handler);
 }
 
+#ifdef CONSOLE_ENABLE
+#    include "print.h"
+
+static uint32_t le32(const uint8_t *p) {
+    return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+// The sender's state (split_clone_tx_report page 0) on the QMK console whenever
+// its phase, result or attempt count changes, and once more 30 s after boot for
+// a console that attached late. Only the USB half can print.
+static void log_sender(void) {
+    static const char *const phases[]   = {"start", "probe", "begin", "erase", "send", "commit", "verify", "end"};
+    static const char *const results[]  = {"running", "not needed", "done", "failed"};
+    static uint8_t           shown[3]   = {0xff, 0xff, 0xff};
+    static bool              summarized = false;
+    uint8_t                  r[SPLIT_CLONE_REPORT_BYTES];
+    split_clone_tx_report(0, r);
+    const bool summary = !summarized && timer_read32() >= 30000;
+    if (!summary && !memcmp(shown, r, sizeof shown)) return;
+    summarized |= summary;
+    memcpy(shown, r, sizeof shown);
+    uprintf("split_clone: %s, %s, attempts %u; last op %u status %u (1 ok 2 busy 3 error 255 no reply); image %08lX, other half %08lX; %lu/%lu bytes; replies %u, failed calls %u\n", r[0] < 8 ? phases[r[0]] : "?", r[1] < 4 ? results[r[1]] : "?", r[2], r[4], r[5], (unsigned long)le32(r + 6), (unsigned long)le32(r + 10), (unsigned long)le32(r + 14), (unsigned long)le32(r + 18), r[22] | r[23] << 8, r[24] | r[25] << 8);
+}
+#endif
+
 void housekeeping_task_split_clone(void) {
     if (is_keyboard_master()) {
         split_clone_tx_task();
+#ifdef CONSOLE_ENABLE
+        log_sender();
+#endif
     } else {
         split_clone_rx_task();
     }

@@ -39,6 +39,10 @@ With RGB Matrix, both halves pulse blue while a clone runs and red when it faile
 
 There is no bootloader behind the final copy. If the receiving half loses power during the few seconds it takes, it will not boot until it is flashed through its own BOOT button. Unchanged flash sectors are skipped to keep that window short.
 
+## Debugging
+
+With `CONSOLE_ENABLE = yes`, the USB half prints its sender state to the QMK console (`qmk console`) whenever the phase, result or attempt count changes, and once more 30 seconds after boot: own and other half's image ID, the last request and its status, bytes sent, and how many calls got a valid reply or failed. `not needed` with `failed calls` above zero and no replies means the other half never answered: it runs firmware without the module, or the split link drops the RPC.
+
 ## Link hardening
 
 Stock QMK's split RPC target copies request lengths and transaction ids from the link without bounds checks. Since this module writes what arrives over that link into flash, it replaces those two target callbacks (`split_rpc_guard.c`) before the split link starts, and drops a malformed RPC instead of overrunning the shared buffers.
