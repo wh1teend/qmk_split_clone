@@ -24,6 +24,9 @@ _Static_assert(STAGING % SECTOR == 0 && SPLIT_CLONE_STAGING_BYTES % SECTOR == 0 
 #define PROBE_WINDOW_MS 20000
 #define STEP_TIMEOUT_MS 15000
 #define BURST 4
+// Each DATA call blocks the main loop until the other half answers; past this
+// much time in one pass, leave the rest to the next so lighting keeps rendering.
+#define SEND_SLICE_MS 2
 #define ATTEMPTS 3
 #define COMMIT_REBOOT_MS 100
 // The other half copies the image from RAM and boots it before it answers again.
@@ -353,7 +356,7 @@ enum split_clone_result split_clone_tx_task(void) {
             }
             break;
         case TX_SEND:
-            for (unsigned i = 0; i < BURST && tx.next < tx.total; ++i) {
+            for (unsigned i = 0; i < BURST && tx.next < tx.total && (i == 0 || clone_now_ms() - now < SEND_SLICE_MS); ++i) {
                 uint32_t len = tx.total - tx.next;
                 if (len > SPLIT_CLONE_DATA_BYTES) len = SPLIT_CLONE_DATA_BYTES;
                 if (len > PAGE - tx.next % PAGE) len = PAGE - tx.next % PAGE;
