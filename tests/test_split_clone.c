@@ -182,7 +182,7 @@ int main(void) {
         side = 0;
     }
     assert(split_clone_light(true) == CLONE_LIGHT_WORKING && split_clone_light(false) == CLONE_LIGHT_WORKING);
-    assert(run(1) == CLONE_DONE && split_clone_light(true) == CLONE_LIGHT_OFF);
+    assert(run(1) == CLONE_DONE && split_clone_light(true) == CLONE_LIGHT_OFF && tx.peer_id == tx.id);
     // The sender vanishes mid-transfer: the other half stops pulsing and shows the failure.
     reset(90112, 5, 90112, 4);
     while (tx.phase != TX_SEND || tx.next == 0) {

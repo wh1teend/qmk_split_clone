@@ -198,7 +198,7 @@ static void log_sender(void) {
     if (!summary && !memcmp(shown, r, sizeof shown)) return;
     summarized |= summary;
     memcpy(shown, r, sizeof shown);
-    uprintf("split_clone: %s, %s, attempts %u; last op %u status %u (1 ok 2 busy 3 error 255 no reply); image %08lX, other half %08lX; %lu/%lu bytes; replies %u, failed calls %u\n", r[0] < 8 ? phases[r[0]] : "?", r[1] < 4 ? results[r[1]] : "?", r[2], r[4], r[5], (unsigned long)le32(r + 6), (unsigned long)le32(r + 10), (unsigned long)le32(r + 14), (unsigned long)le32(r + 18), r[22] | r[23] << 8, r[24] | r[25] << 8);
+    uprintf("split_clone: %lu ms: %s, %s, attempts %u; last op %u status %u (1 ok 2 busy 3 error 255 no reply); image %08lX, other half %08lX; %lu/%lu bytes; replies %u, failed calls %u\n", (unsigned long)timer_read32(), r[0] < 8 ? phases[r[0]] : "?", r[1] < 4 ? results[r[1]] : "?", r[2], r[4], r[5], (unsigned long)le32(r + 6), (unsigned long)le32(r + 10), (unsigned long)le32(r + 14), (unsigned long)le32(r + 18), r[22] | r[23] << 8, r[24] | r[25] << 8);
 }
 #endif
 

@@ -382,6 +382,7 @@ enum split_clone_result split_clone_tx_task(void) {
             // Before it resets the other half still reports its old image, so wait it out.
             if (now - tx.since < VERIFY_DELAY_MS) break;
             if (call(&req, CLONE_PROBE, clone_board_id(), 0, &reply) && reply.status == CLONE_OK) {
+                tx.peer_id = reply.value;
                 return finish(reply.value == tx.id ? CLONE_DONE : CLONE_FAILED);
             }
             if (now - tx.since >= VERIFY_DELAY_MS + VERIFY_WINDOW_MS) return finish(CLONE_FAILED);
