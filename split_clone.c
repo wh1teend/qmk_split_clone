@@ -18,7 +18,13 @@ ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
 // after everything listed before it, so reaching the slot means an earlier entry shares it.
 _Static_assert(SPLIT_CLONE_RPC_GAP <= RPC_ID_SPLIT_CLONE, "split_clone: earlier split transactions reach its pinned slot; raise SPLIT_CLONE_RPC_SLOT");
 
-// The staging area must not overlap the EEPROM emulation.
+// The staging area must lie inside the flash chip...
+#ifndef PICO_FLASH_SIZE_BYTES
+#    error "split_clone: PICO_FLASH_SIZE_BYTES is unknown, so the staging area cannot be checked against the flash size"
+#endif
+_Static_assert(SPLIT_CLONE_STAGING_OFFSET + SPLIT_CLONE_STAGING_BYTES <= PICO_FLASH_SIZE_BYTES, "split_clone: staging area runs past the end of flash");
+
+// ...and must not overlap the EEPROM emulation.
 #if defined(WEAR_LEVELING_ENABLE) && __has_include("wear_leveling_rp2040_flash_config.h")
 #    include "wear_leveling_rp2040_flash_config.h"
 _Static_assert(WEAR_LEVELING_RP2040_FLASH_BASE >= SPLIT_CLONE_STAGING_OFFSET + SPLIT_CLONE_STAGING_BYTES || WEAR_LEVELING_RP2040_FLASH_BASE + WEAR_LEVELING_BACKING_SIZE <= SPLIT_CLONE_STAGING_OFFSET, "split_clone: staging area overlaps the wear-leveling store");

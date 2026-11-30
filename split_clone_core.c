@@ -14,6 +14,9 @@
 _Static_assert(SPLIT_CLONE_REQ_HEAD + SPLIT_CLONE_DATA_BYTES == sizeof(split_clone_req_t), "request layout");
 _Static_assert(offsetof(split_clone_req_t, check) == 8 && offsetof(split_clone_reply_t, check) == 12, "checks cover the bytes before them");
 _Static_assert(SPLIT_CLONE_STAGING_BYTES <= STAGING, "an image that fits in staging ends below it");
+// Erases go a whole sector at a time from STAGING: a misaligned offset would hit
+// flash_range_erase() unaligned, a partial last sector would never be erased.
+_Static_assert(STAGING % SECTOR == 0 && SPLIT_CLONE_STAGING_BYTES % SECTOR == 0 && SPLIT_CLONE_STAGING_BYTES >= SECTOR, "split_clone: staging offset and size must be whole flash sectors");
 
 #define POLL_MS 50
 #define PROBE_MS 200

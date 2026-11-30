@@ -27,7 +27,7 @@ Both halves need firmware with the module once; flash them by hand the first tim
 ## Requirements
 
 - RP2040 split keyboard with a working split RPC link (serial).
-- Free flash at `0x100000`-`0x131000` for staging, and firmware up to 196 KB. The build fails if the wear-leveling store overlaps the staging area; move it with `SPLIT_CLONE_STAGING_OFFSET` / `SPLIT_CLONE_STAGING_BYTES` in `config.h`.
+- Free flash at `0x100000`-`0x131000` for staging, and firmware up to 196 KB. Move it with `SPLIT_CLONE_STAGING_OFFSET` / `SPLIT_CLONE_STAGING_BYTES` in `config.h`: both must be multiples of 4096, the area must fit in `PICO_FLASH_SIZE_BYTES`, and must not overlap the wear-leveling store. The build fails otherwise.
 - The module raises `RPC_M2S_BUFFER_SIZE` to 140 bytes unless the keyboard sets it.
 - The clone RPC is pinned to split transaction 30 (`SPLIT_CLONE_RPC_SLOT`), so halves built from different keymaps or feature sets still reach each other. The build fails if earlier split transactions already reach that slot.
 
