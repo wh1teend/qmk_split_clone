@@ -6,6 +6,7 @@
 #include <string.h>
 #include QMK_KEYBOARD_H
 #include "community_modules.h"
+#include "sync_timer.h"
 #include "transactions.h"
 #include "hardware/flash.h"
 #include "hardware/regs/addressmap.h"
@@ -218,7 +219,8 @@ void housekeeping_task_split_clone(void) {
 bool rgb_matrix_indicators_advanced_split_clone(uint8_t led_min, uint8_t led_max) {
     const enum split_clone_light light = split_clone_light(is_keyboard_master());
     if (light == CLONE_LIGHT_OFF) return true;
-    const uint8_t wave = (uint8_t)(timer_read() >> 2); // one rise and fall per ~1 s
+    // The split-synced clock, so both halves pulse in step.
+    const uint8_t wave = (uint8_t)(sync_timer_read() >> 2); // one rise and fall per ~1 s
     const hsv_t   hsv  = {.h = light == CLONE_LIGHT_FAILED ? 0 : 170, .s = 255, .v = (uint8_t)((wave < 128 ? wave * 2 : (255 - wave) * 2) * RGB_MATRIX_MAXIMUM_BRIGHTNESS / 255)};
     const rgb_t   rgb  = hsv_to_rgb(hsv);
     for (uint8_t i = led_min; i < led_max; ++i) {
