@@ -58,8 +58,16 @@ uint32_t split_clone_crc32(const uint8_t *data, uint32_t len) {
     return ~crc32_update(UINT32_MAX, data, len);
 }
 
-static void package_read(uint8_t *dst, uint32_t off, uint32_t len) {
-    memcpy(dst, clone_flash() + off, len);
+// CRC-32 of the image to send, as COMMIT checks it; read through the adapter in
+// DATA-sized pieces, so it needs no image in memory.
+static uint32_t image_crc(uint8_t *buf, uint32_t size) {
+    uint32_t crc = UINT32_MAX;
+    for (uint32_t off = 0; off < size; off += SPLIT_CLONE_DATA_BYTES) {
+        const uint32_t n = size - off < SPLIT_CLONE_DATA_BYTES ? size - off : SPLIT_CLONE_DATA_BYTES;
+        clone_image_read(buf, off, n);
+        crc = crc32_update(crc, buf, n);
+    }
+    return ~crc;
 }
 
 // Receiver. The RPC handler runs in the split thread, which preempts the main
@@ -343,8 +351,8 @@ enum split_clone_result split_clone_tx_task(void) {
             if (call(&req, CLONE_PROBE, clone_board_id(), 0, &reply) && reply.status != CLONE_BUSY) {
                 tx.peer_id = reply.value;
                 if (reply.status != CLONE_OK) return finish(CLONE_FAILED);
-                if (reply.value == tx.id) return finish(CLONE_NOT_NEEDED);
-                tx.crc = tx.id; // the image ID is the CRC-32 COMMIT checks
+                if (!clone_image_wanted(tx.id, reply.value)) return finish(CLONE_NOT_NEEDED);
+                tx.crc = image_crc(req.data, tx.total);
                 enter(TX_BEGIN, now);
             } else if (now - tx.since >= PROBE_WINDOW_MS) {
                 return finish(CLONE_NOT_NEEDED);
@@ -372,7 +380,7 @@ enum split_clone_result split_clone_tx_task(void) {
                 uint32_t len = tx.total - tx.next;
                 if (len > SPLIT_CLONE_DATA_BYTES) len = SPLIT_CLONE_DATA_BYTES;
                 if (len > PAGE - tx.next % PAGE) len = PAGE - tx.next % PAGE;
-                package_read(req.data, tx.next, len);
+                clone_image_read(req.data, tx.next, len);
                 if (!call(&req, CLONE_DATA, tx.next, (uint8_t)len, &reply) || reply.status == CLONE_BUSY) break;
                 if (reply.status != CLONE_OK || reply.value > tx.total) return retry(now);
                 if (reply.value > tx.next) tx.since = now; // a resync backwards is not progress
@@ -398,7 +406,7 @@ enum split_clone_result split_clone_tx_task(void) {
             if (now - tx.since < VERIFY_DELAY_MS) break;
             if (call(&req, CLONE_PROBE, clone_board_id(), 0, &reply) && reply.status == CLONE_OK) {
                 tx.peer_id = reply.value;
-                if (reply.value != tx.id) return finish(CLONE_FAILED);
+                if (clone_image_wanted(tx.id, reply.value)) return finish(CLONE_FAILED);
                 // Let the other half light up too; it no longer remembers the transfer.
                 call(&req, CLONE_FINISHED, 0, 0, &reply);
                 tx.since = now; // start of the DONE light

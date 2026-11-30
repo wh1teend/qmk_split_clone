@@ -24,8 +24,21 @@ uint32_t clone_image_size(void) {
     return sizes[side];
 }
 
+// A version-style adapter can be simulated: forced IDs, and only a higher one is sent.
+static bool     newer_only;
+static uint32_t forced_id[2];
+
 uint32_t clone_image_id(void) {
-    return split_clone_crc32(flashes[side], sizes[side]);
+    return forced_id[side] ? forced_id[side] : split_clone_crc32(flashes[side], sizes[side]);
+}
+
+void clone_image_read(uint8_t *dst, uint32_t off, uint32_t len) {
+    assert(side == 0 && off + len <= sizes[0]);
+    memcpy(dst, flashes[0] + off, len);
+}
+
+bool clone_image_wanted(uint32_t own_id, uint32_t other_id) {
+    return newer_only ? own_id > other_id : own_id != other_id;
 }
 
 uint32_t clone_board_id(void) {
@@ -74,6 +87,7 @@ void clone_install(uint32_t size) {
     if (old > size) memset(flashes[1] + size, 0xff, old - size);
     sizes[1] = size;
     memset(&rx, 0, sizeof rx); // RAM does not survive the reset
+    forced_id[1] = forced_id[0];  // a forced ID travels with its image
     down_until = now_ms + 3000;
 }
 
@@ -122,6 +136,8 @@ static void reset(uint32_t usb_size, uint8_t usb_seed, uint32_t other_size, uint
     down_until = rpc_count = installs = drop_every = stale_every = corrupt_every = stuck_page = 0;
     link_up = image_ok = true;
     no_handler         = false;
+    newer_only         = false;
+    forced_id[0] = forced_id[1] = 0;
 }
 
 static enum split_clone_result run(unsigned rx_every) {
@@ -223,6 +239,17 @@ int main(void) {
     // A smaller image clears what the old one used beyond it, so the IDs match afterwards.
     reset(81920, 5, 98304, 4);
     assert(run(1) == CLONE_DONE && installs == 1 && other_matches() && flashes[1][90000] == 0xff);
+
+    // A version-style adapter never sends an older image, and sends a newer one;
+    // verify accepts the other half once it reports the sender's version.
+    reset(90112, 5, 90112, 4);
+    newer_only   = true;
+    forced_id[0] = 7, forced_id[1] = 9;
+    assert(run(1) == CLONE_NOT_NEEDED && installs == 0);
+    reset(90112, 5, 90112, 4);
+    newer_only   = true;
+    forced_id[0] = 9, forced_id[1] = 7;
+    assert(run(1) == CLONE_DONE && installs == 1 && other_matches());
 
     // Lost transactions, stale replies and a slow receiver still converge.
     reset(90112, 5, 90112, 4);

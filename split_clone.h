@@ -2,16 +2,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
-// Split clone: the half with USB streams its own firmware image (flash from
-// offset 0, exactly as the RP2040 boot ROM wrote it from the UF2) to the other
-// half over the split link whenever the two images differ. That half stages
-// the image in flash, checks its CRC-32, the build target and the RP2040 boot
-// layout, then copies it over its own firmware from RAM and resets. There is
-// no bootloader in between: losing power during that copy leaves the half
-// without firmware until it is flashed through its BOOT button.
+// Split clone: the half with USB streams its firmware image to the other half
+// over the split link whenever the image adapter says the other half wants it.
+// That half stages the image in flash, checks its CRC-32, the build target and
+// the adapter's own checks, then has the adapter install it and resets.
+//
+// The default adapter (split_clone_uf2.c) sends the plain UF2 firmware from
+// flash offset 0, clones whenever the two images differ, and copies the staged
+// image over the firmware from RAM. There is no bootloader in between: losing
+// power during that copy leaves the half without firmware until it is flashed
+// through its BOOT button.
 //
 // The core below is platform-free; split_clone.c supplies the QMK module glue
-// (keyboard_post_init and housekeeping_task hooks).
+// (split RPC, staging flash, hooks, lights, console log).
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -72,11 +75,16 @@ void           clone_flash_erase(uint32_t offset);
 void           clone_flash_program(uint32_t offset, const uint8_t page[256]);
 uint32_t       clone_now_ms(void);
 bool           clone_rpc(const split_clone_req_t *req, uint8_t req_len, split_clone_reply_t *reply);
-uint32_t       clone_image_size(void); // this half's firmware image, from flash offset 0
-uint32_t       clone_image_id(void);   // split_clone_crc32() of that image; halves whose IDs differ get a clone
-uint32_t       clone_board_id(void);   // halves built for different keyboards never clone
-bool           clone_image_valid(const uint8_t *image, uint32_t size);
-void           clone_install(uint32_t size); // copy the staged image over the firmware and reset; does not return
+uint32_t       clone_board_id(void); // halves built for different keyboards never clone
+
+// Image adapter: split_clone_uf2.c, unless the userspace defines
+// SPLIT_CLONE_ADAPTER_EXTERNAL and implements these itself.
+uint32_t clone_image_size(void);                                       // bytes to send
+void     clone_image_read(uint8_t *dst, uint32_t offset, uint32_t len); // bytes of the image to send
+uint32_t clone_image_id(void);                                         // identifies the installed image (a CRC, a version)
+bool     clone_image_wanted(uint32_t own_id, uint32_t other_id);       // send this half's image to a half reporting other_id?
+bool     clone_image_valid(const uint8_t *image, uint32_t size);       // may the staged bytes be installed?
+void     clone_install(uint32_t size);                                 // install the staged image and reset; does not return
 void           clone_lock(void);
 void           clone_unlock(void);
 

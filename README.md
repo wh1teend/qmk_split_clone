@@ -47,6 +47,12 @@ With `CONSOLE_ENABLE = yes`, the USB half prints its sender state to the QMK con
 
 Stock QMK's split RPC target copies request lengths and transaction ids from the link without bounds checks. Since this module writes what arrives over that link into flash, it replaces those two target callbacks (`split_rpc_guard.c`) before the split link starts, and drops a malformed RPC instead of overrunning the shared buffers.
 
+## Image adapters
+
+The module only moves bytes: link, staging, retries, lights and log. What is sent, when a half wants it and how it gets installed come from an adapter (`split_clone.h`): `clone_image_size`, `clone_image_read`, `clone_image_id`, `clone_image_wanted`, `clone_image_valid` and `clone_install`.
+
+The default, `split_clone_uf2.c`, sends the plain UF2 firmware, clones whenever the images differ and installs from RAM. A userspace with a bootloader of its own (signed packages, version checks) adds `OPT_DEFS += -DSPLIT_CLONE_ADAPTER_EXTERNAL` and implements those functions itself, for example sending the signed package, comparing versions and handing the staged package to the bootloader. The staging area stays where `SPLIT_CLONE_STAGING_*` puts it.
+
 ## Host tools
 
 `split_clone_tx_report()` and `split_clone_tx_restart()` (`split_clone.h`) expose the sender's state and a restart; the userspace decides how a host reaches them, for example through a VIA custom value.
