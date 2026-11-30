@@ -15,8 +15,12 @@
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
 
 // config.h pins the RPC at SPLIT_CLONE_RPC_SLOT. The gap entry takes the number
-// after everything listed before it, so reaching the slot means an earlier entry shares it.
+// after everything listed before it, so reaching the slot means an earlier entry
+// shares it. A userspace with its own frozen transaction table instead #undefs
+// SPLIT_TRANSACTION_IDS_MODULE_SPLIT_CLONE and pins RPC_ID_SPLIT_CLONE itself.
+#ifdef SPLIT_TRANSACTION_IDS_MODULE_SPLIT_CLONE
 _Static_assert(SPLIT_CLONE_RPC_GAP <= RPC_ID_SPLIT_CLONE, "split_clone: earlier split transactions reach its pinned slot; raise SPLIT_CLONE_RPC_SLOT");
+#endif
 
 // The staging area must lie inside the flash chip...
 #ifndef PICO_FLASH_SIZE_BYTES
