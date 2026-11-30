@@ -73,6 +73,7 @@ static struct {
     volatile bool    page_full;
     uint32_t         total, received, programmed, erased, crc, commit_at;
     volatile uint32_t heard_at; // last intact request
+    volatile uint32_t done_at;  // CLONE_FINISHED arrived (0: never)
     // Why the last COMMIT (or a read-back) failed, and where; see CLONE_REPORT.
     uint8_t  fail_reason;
     uint32_t fail_at;
@@ -165,6 +166,10 @@ static void rx_handle(const split_clone_req_t *req, uint8_t req_len, split_clone
             reply->value  = fields[req->offset];
             return;
         }
+        case CLONE_FINISHED:
+            rx.done_at    = clone_now_ms() | 1; // never 0
+            reply->status = CLONE_OK;
+            return;
     }
 }
 
@@ -277,8 +282,15 @@ void split_clone_tx_restart(void) {
 }
 
 enum split_clone_light split_clone_light(bool sender) {
-    if (!sender) return rx.state == RX_FAILED ? CLONE_LIGHT_FAILED : rx.state != RX_IDLE ? CLONE_LIGHT_WORKING : CLONE_LIGHT_OFF;
-    if (tx.phase == TX_END) return tx.result == CLONE_FAILED ? CLONE_LIGHT_FAILED : CLONE_LIGHT_OFF;
+    const uint32_t now = clone_now_ms();
+    if (!sender) {
+        if (rx.state == RX_IDLE && rx.done_at && now - rx.done_at < SPLIT_CLONE_DONE_LIGHT_MS) return CLONE_LIGHT_DONE;
+        return rx.state == RX_FAILED ? CLONE_LIGHT_FAILED : rx.state != RX_IDLE ? CLONE_LIGHT_WORKING : CLONE_LIGHT_OFF;
+    }
+    if (tx.phase == TX_END) {
+        if (tx.result == CLONE_DONE && now - tx.since < SPLIT_CLONE_DONE_LIGHT_MS) return CLONE_LIGHT_DONE;
+        return tx.result == CLONE_FAILED ? CLONE_LIGHT_FAILED : CLONE_LIGHT_OFF;
+    }
     return tx.phase >= TX_BEGIN ? CLONE_LIGHT_WORKING : CLONE_LIGHT_OFF;
 }
 
@@ -386,7 +398,11 @@ enum split_clone_result split_clone_tx_task(void) {
             if (now - tx.since < VERIFY_DELAY_MS) break;
             if (call(&req, CLONE_PROBE, clone_board_id(), 0, &reply) && reply.status == CLONE_OK) {
                 tx.peer_id = reply.value;
-                return finish(reply.value == tx.id ? CLONE_DONE : CLONE_FAILED);
+                if (reply.value != tx.id) return finish(CLONE_FAILED);
+                // Let the other half light up too; it no longer remembers the transfer.
+                call(&req, CLONE_FINISHED, 0, 0, &reply);
+                tx.since = now; // start of the DONE light
+                return finish(CLONE_DONE);
             }
             if (now - tx.since >= VERIFY_DELAY_MS + VERIFY_WINDOW_MS) return finish(CLONE_FAILED);
             break;

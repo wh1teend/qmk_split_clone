@@ -36,7 +36,7 @@
 // CLONE_REPORT returns one receiver field per call, selected by `offset`:
 // 0 failure reason, 1 bytes received, 2 bytes programmed, 3 CRC-32 of what was
 // programmed, 4 offset of a failed read-back, 5 receiver state.
-enum split_clone_op { CLONE_PROBE = 1, CLONE_BEGIN, CLONE_STATUS, CLONE_DATA, CLONE_COMMIT, CLONE_REPORT };
+enum split_clone_op { CLONE_PROBE = 1, CLONE_BEGIN, CLONE_STATUS, CLONE_DATA, CLONE_COMMIT, CLONE_REPORT, CLONE_FINISHED };
 enum split_clone_fail { CLONE_FAIL_NONE, CLONE_FAIL_STATE, CLONE_FAIL_SHORT, CLONE_FAIL_UNPROGRAMMED, CLONE_FAIL_CRC, CLONE_FAIL_READBACK, CLONE_FAIL_IMAGE, CLONE_FAIL_SILENCE };
 
 // 0 never comes from the handler: a zeroed or stale buffer is not a reply.
@@ -109,7 +109,12 @@ void split_clone_tx_restart(void);
 // on the receiver, until it resets into the new image), FAILED once the sender
 // gave up or the receiver refused the image. The sender's FAILED stays until a
 // restart (VIA or replug); a receiver retried by the sender lights WORKING again.
-enum split_clone_light { CLONE_LIGHT_OFF, CLONE_LIGHT_WORKING, CLONE_LIGHT_FAILED };
+// DONE for SPLIT_CLONE_DONE_LIGHT_MS after a verified clone, on the sender and
+// on the other half once the sender tells it (CLONE_FINISHED, best effort).
+#ifndef SPLIT_CLONE_DONE_LIGHT_MS
+#    define SPLIT_CLONE_DONE_LIGHT_MS 3000
+#endif
+enum split_clone_light { CLONE_LIGHT_OFF, CLONE_LIGHT_WORKING, CLONE_LIGHT_FAILED, CLONE_LIGHT_DONE };
 enum split_clone_light split_clone_light(bool sender);
 
 // split_rpc_guard.c: validate split RPCs from the link; call before the split link starts.

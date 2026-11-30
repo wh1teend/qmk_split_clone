@@ -33,7 +33,7 @@ Both halves need firmware with the module once; flash them by hand the first tim
 
 ## Lights
 
-With RGB Matrix, both halves pulse blue while a clone runs and red when it failed. The USB half stays red until it restarts; the other half until the next attempt, or after 5 seconds without hearing from the sender mid-transfer.
+With RGB Matrix, both halves pulse blue while a clone runs, green for 3 seconds once it is done (`SPLIT_CLONE_DONE_LIGHT_MS`), and red when it failed. The USB half stays red until it restarts; the other half until the next attempt, or after 5 seconds without hearing from the sender mid-transfer.
 
 ## Risk
 
